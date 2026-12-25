@@ -7,7 +7,6 @@ target/
 
 # Non-Java / local development artifacts
 scratch/
-public/uploads/
 node_modules/
 
 # Version control and IDE files

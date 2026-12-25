@@ -18,6 +18,9 @@ WORKDIR /app
 # Copy the generated JAR from the build stage
 COPY --from=build /app/target/backend-1.0.0.jar app.jar
 
+# Copy existing platform logo uploads into the runtime image
+COPY public/uploads ./public/uploads
+
 # Default port (Render injects the PORT environment variable at runtime)
 EXPOSE 8080
 
