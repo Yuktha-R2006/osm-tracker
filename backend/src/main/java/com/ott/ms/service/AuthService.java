@@ -8,6 +8,7 @@ import com.ott.ms.repository.NotificationRepository;
 import com.ott.ms.security.JwtUtils;
 import io.jsonwebtoken.Claims;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -33,18 +34,49 @@ public class AuthService {
     @Autowired
     private JwtUtils jwtUtils;
 
+    private static final int MAX_NUMERIC_ID_RETRIES = 10;
+
+    private long getNextNumericId() {
+        return userRepository.findTopByOrderByNumericIdDesc()
+                .map(User::getNumericId)
+                .filter(id -> id != null && id > 0)
+                .map(id -> id + 1L)
+                .orElse(2L);
+    }
+
     public Optional<LoginResponse> register(RegisterRequest request) {
-        if (userRepository.findByEmail(request.getEmail().toLowerCase()).isPresent()) {
+        String email = request.getEmail().toLowerCase();
+        if (userRepository.findByEmail(email).isPresent()) {
             return Optional.empty();
         }
 
-        User user = new User();
-        user.setName(request.getName());
-        user.setEmail(request.getEmail().toLowerCase());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole("user");
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        long nextNumericId = getNextNumericId();
+        User savedUser = null;
 
-        User savedUser = userRepository.save(user);
+        for (int attempt = 1; attempt <= MAX_NUMERIC_ID_RETRIES; attempt++) {
+            User user = new User();
+            user.setNumericId(nextNumericId);
+            user.setName(request.getName());
+            user.setEmail(email);
+            user.setPassword(encodedPassword);
+            user.setRole("user");
+
+            try {
+                savedUser = userRepository.save(user);
+                break;
+            } catch (DuplicateKeyException e) {
+                if (userRepository.findByEmail(email).isPresent()) {
+                    return Optional.empty();
+                }
+                String message = e.getMessage();
+                boolean isNumericIdConflict = message != null && message.contains("numericId");
+                if (!isNumericIdConflict || attempt == MAX_NUMERIC_ID_RETRIES) {
+                    throw e;
+                }
+                nextNumericId = Math.max(nextNumericId + 1L, getNextNumericId());
+            }
+        }
         
         String accessToken = jwtUtils.generateAccessToken(savedUser.getId(), savedUser.getRole());
         String refreshToken = jwtUtils.generateRefreshToken(savedUser.getId(), savedUser.getRole());
