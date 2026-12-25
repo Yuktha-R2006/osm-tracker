@@ -1,0 +1,23 @@
+# Local environment files and secrets
+.env
+.env.*
+
+# Local build output (rebuilt inside the container)
+target/
+
+# Non-Java / local development artifacts
+scratch/
+public/uploads/
+node_modules/
+
+# Version control and IDE files
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
